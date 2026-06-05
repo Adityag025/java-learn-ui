@@ -1,0 +1,44 @@
+name: Daily DSA Lesson
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # 9:00 AM IST every day
+  workflow_dispatch:         # also allows manual "Run workflow" button on GitHub
+
+jobs:
+  add-lesson:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # needed to push the commit back
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Run lesson writer
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/add-lesson.mjs
+
+      - name: Verify build
+        run: npm run build
+
+      - name: Commit and push new lesson
+        run: |
+          TITLE=$(cat /tmp/lesson-title.txt 2>/dev/null || echo "new lesson")
+          git config user.email "daily-bot@java-learn-ui.app"
+          git config user.name "Daily Lesson Bot"
+          git add lib/content.ts
+          # Only commit if there are actual changes
+          git diff --staged --quiet && echo "No changes to commit" && exit 0
+          git commit -m "Daily lesson: $TITLE"
+          git push
